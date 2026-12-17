@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+    <title>Cloud Status Dashboard</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        .card {
+            background: #1e293b;
+            padding: 24px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 4px;
+        }
+
+        pre {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .bar {
+            display: flex;
+            height: 24px;
+            background: #334155;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        #bar-v1 {
+            background: #2563eb;
+            width: 0%;
+        }
+
+        #bar-v2 {
+            background: #16a34a;
+            width: 0%;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Cloud Status Dashboard</h1>
+
+    <div class="card">
+        <h2>Backend information</h2>
+
+        <button onclick="sendRequest()">
+            Send request
+        </button>
+
+        <button onclick="runTest()">
+            Send 100 requests
+        </button>
+
+        <button onclick="resetStats()">
+            Reset
+        </button>
+
+        <pre id="result">Waiting for request...</pre>
+    </div>
+
+    <div class="card">
+        <h2>Traffic distribution</h2>
+
+        <p>Version 1: <span id="v1">0</span></p>
+        <p>Version 2: <span id="v2">0</span></p>
+        <p>Errors: <span id="errors">0</span></p>
+
+        <div class="bar">
+            <div id="bar-v1"></div>
+            <div id="bar-v2"></div>
+        </div>
+    </div>
+
+    <script>
+        let stats = {
+            v1: 0,
+            v2: 0,
+            errors: 0
+        };
+
+        let running = false;
+
+        function updateStats() {
+            const total = stats.v1 + stats.v2;
+
+            document.getElementById("v1")
+                .textContent = stats.v1;
+
+            document.getElementById("v2")
+                .textContent = stats.v2;
+
+            document.getElementById("errors")
+                .textContent = stats.errors;
+
+            document.getElementById("bar-v1")
+                .style.width =
+                    (total ? stats.v1 / total * 100 : 0) + "%";
+
+            document.getElementById("bar-v2")
+                .style.width =
+                    (total ? stats.v2 / total * 100 : 0) + "%";
+        }
+
+        async function sendRequest() {
+            const started = performance.now();
+
+            try {
+                const response = await fetch(
+                    "/api/info",
+                    {
+                        cache: "no-store",
+                        signal: AbortSignal.timeout(10000)
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error(
+                        "HTTP " + response.status
+                    );
+                }
+
+                const data = await response.json();
+
+                if (data.version === "v1" ||
+                    data.version === "v2") {
+                    stats[data.version]++;
+                }
+
+                data.latency_ms = Math.round(
+                    performance.now() - started
+                );
+
+                document.getElementById("result")
+                    .textContent =
+                        JSON.stringify(data, null, 2);
+
+            } catch (error) {
+                stats.errors++;
+
+                document.getElementById("result")
+                    .textContent = error.message;
+            }
+
+            updateStats();
+        }
+
+        async function runTest() {
+            if (running) return;
+
+            running = true;
+
+            try {
+                for (let i = 0; i < 100; i++) {
+                    await sendRequest();
+                }
+            } finally {
+                running = false;
+            }
+        }
+
+        function resetStats() {
+            if (running) return;
+
+            stats = {
+                v1: 0,
+                v2: 0,
+                errors: 0
+            };
+
+            updateStats();
+        }
+    </script>
+</body>
+</html>
