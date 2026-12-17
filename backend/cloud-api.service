@@ -1,0 +1,30 @@
+[Unit]
+Description=Cloud Demo API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cloudapp
+Group=cloudapp
+
+WorkingDirectory=/opt/cloud-api
+EnvironmentFile=/etc/cloud-api.env
+
+ExecStart=/opt/cloud-api/.venv/bin/gunicorn \
+    --workers 2 \
+    --threads 4 \
+    --bind 0.0.0.0:8000 \
+    --access-logfile - \
+    --error-logfile - \
+    app:app
+
+Restart=on-failure
+RestartSec=3
+
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
